@@ -1,0 +1,9 @@
+from collections.abc import Iterable
+
+ALL_KINDS: int
+KIND_NAMES: tuple[str, ...]
+
+def scan(text: str, mask: int = ...) -> list[tuple[int, int, int, str]]: ...
+def scan_many(
+    items: Iterable[str | None], mask: int = ...
+) -> list[tuple[int, list[tuple[int, int, int, str]]]]: ...

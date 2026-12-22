@@ -1,0 +1,88 @@
+# Lint, type checks, tests on three operating systems, and the C++ scanner
+# under AddressSanitizer, UndefinedBehaviorSanitizer and libFuzzer.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: pip install ruff mypy pytest hypothesis python-stdnum psutil
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+        env:
+          MYPYPATH: src
+
+  test:
+    name: test (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and install (compiles the C++ module)
+        run: pip install ".[test,parquet]"
+      - name: Tests, both backends, with many random examples
+        run: pytest
+        env:
+          HYPOTHESIS_PROFILE: ci
+          SPANISH_PII_REQUIRE_CPP: '1'
+      - name: The pure-Python fallback can be forced
+        run: python -c "import spanish_pii; assert spanish_pii.BACKEND == 'python'"
+        env:
+          SPANISH_PII_BACKEND: python
+
+  sanitizers:
+    name: C++ under sanitizers and fuzzing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Strict warnings with GCC
+        run: |
+          cmake -S . -B build-gcc -DSPANISH_PII_TESTS=ON -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_CXX_FLAGS="-Werror"
+          cmake --build build-gcc -j
+      - name: Build with ASan + UBSan (clang)
+        run: |
+          cmake -S . -B build -DSPANISH_PII_TESTS=ON -DSPANISH_PII_FUZZ=ON -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer"
+          cmake --build build -j
+      - name: Native tests
+        run: ./build/test_scanner
+      - name: Fuzz for 3 minutes
+        run: |
+          mkdir -p corpus
+          cp fuzz/corpus/* corpus/
+          ./build/fuzz_scanner corpus -max_total_time=180 -max_len=4096 -print_final_stats=1

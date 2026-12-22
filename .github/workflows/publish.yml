@@ -1,0 +1,88 @@
+# Publishes to PyPI when a tag vX.Y.Z is pushed.
+#
+# Uses Trusted Publishing (OIDC): PyPI trusts this workflow in this
+# repository and the `pypi` environment, so no token is stored anywhere.
+# The publish action also uploads PEP 740 attestations (signed provenance).
+# After publishing, the release is installed from PyPI on three operating
+# systems and validated end to end.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Tag matches pyproject and __init__
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          grep -q "^version = \"$tag\"$" pyproject.toml
+          grep -q "^__version__ = \"$tag\"$" src/spanish_pii/__init__.py
+
+  build:
+    needs: check-version
+    uses: ./.github/workflows/wheels.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/spanish-pii/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cibw-*
+          path: dist
+          merge-multiple: true
+      - run: ls -l dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          attestations: true
+
+  verify:
+    name: verify the release from PyPI (${{ matrix.os }})
+    needs: publish
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Install from PyPI in a clean virtual environment
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python -m venv "$RUNNER_TEMP/venv"
+          VENV_PY="$RUNNER_TEMP/venv/bin/python"
+          [ -f "$VENV_PY" ] || VENV_PY="$RUNNER_TEMP/venv/Scripts/python.exe"
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            "$VENV_PY" -m pip install --no-cache-dir --only-binary=:all: "spanish-pii==$version" && break
+            sleep 30
+          done
+          "$VENV_PY" -m pip install psutil pyarrow
+          "$VENV_PY" -m pip show spanish-pii
+          echo "VENV_PY=$VENV_PY" >> "$GITHUB_ENV"
+      - name: Validate end to end
+        shell: bash
+        run: |
+          cp scripts/e2e.py "$RUNNER_TEMP/e2e.py"
+          cd "$RUNNER_TEMP"
+          "$VENV_PY" e2e.py --customers 100000 --orders 300000 --workdir "$RUNNER_TEMP/e2e"
