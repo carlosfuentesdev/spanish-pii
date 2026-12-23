@@ -8,7 +8,7 @@ DNI, NIE, CIF, Social Security numbers, IBAN, bank accounts, cards, phones,
 plates and e-mails, checked with their control digits. The same person gets
 the same token in every file, so tables can still be joined.
 
-[Quick start](#quick-start) · [CLI](#command-line) · [Library](#library) · [What it finds](#what-it-finds) · [Performance](#performance) · [Limitations](#limitations) · [Español](README.es.md)
+[Quick start](#quick-start) · [CLI](#command-line) · [Library](#library) · [What it finds](#what-it-finds) · [Performance](#performance) · [Limitations](#limitations) · [Español](https://github.com/carlosfuentesdev/spanish-pii/blob/main/README.es.md)
 
 </div>
 
@@ -23,8 +23,6 @@ A-1,12345678-z                              ─►  A-1,<DNI_lgeedckkffpdbndh>  
 ```
 
 <sub>Tokens shown for the key `example key - do not use it`; a test checks them.</sub>
-
-> **Status:** in development, not yet published on PyPI.
 
 ## Why
 
@@ -104,7 +102,7 @@ report.to_dict()  # {'rows': ..., 'totals': {'DNI': ..., 'PHONE': ...}, 'columns
 | `EMAIL` | `ana@example.com` | format only |
 
 The exact rules, the written forms accepted and the source of each check are
-in [docs/detection-rules.md](docs/detection-rules.md).
+in [docs/detection-rules.md](https://github.com/carlosfuentesdev/spanish-pii/blob/main/docs/detection-rules.md).
 
 ### How the tokens work
 
@@ -131,7 +129,7 @@ Measured in CI on GitHub-hosted runners, with synthetic data:
 The gain on whole files is smaller because reading, writing and the HMAC stay
 in Python. Peak memory was 62 to 67 MB for a 28 MB CSV of 200,000 rows, and
 265 to 281 MB when also writing the map. Method and full results:
-[docs/benchmark.md](docs/benchmark.md).
+[docs/benchmark.md](https://github.com/carlosfuentesdev/spanish-pii/blob/main/docs/benchmark.md).
 
 ## Limitations
 
@@ -162,8 +160,9 @@ CI runs the tests on Linux, macOS and Windows, builds wheels with
 cibuildwheel, runs the C++ code under AddressSanitizer and
 UndefinedBehaviorSanitizer and fuzzes it with libFuzzer, and validates the
 built wheels end to end on generated data (`scripts/e2e.py`). Every value in
-the tests is synthetic. Why this package exists and what was left out is in
-[docs/decision.md](docs/decision.md).
+the tests is synthetic. A project report in Spanish is available
+[as a PDF](https://github.com/carlosfuentesdev/spanish-pii/blob/main/docs/memoria/memoria.pdf). Why this package exists and what was left out is in
+[docs/decision.md](https://github.com/carlosfuentesdev/spanish-pii/blob/main/docs/decision.md).
 
 ## License
 

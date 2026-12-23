@@ -42,7 +42,7 @@ spanish-pii = "spanish_pii.cli:main"
 minimum-version = "build-system.requires"
 wheel.packages = ["src/spanish_pii"]
 cmake.build-type = "Release"
-sdist.exclude = [".github", "bench/results"]
+sdist.exclude = [".github", "docs/memoria", "bench/results"]
 
 [tool.cibuildwheel]
 build = "cp311-* cp312-* cp313-* cp314-*"

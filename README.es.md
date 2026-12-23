@@ -13,8 +13,6 @@ ficheros, así que las tablas se siguen pudiendo cruzar.
 
 </div>
 
-> **Estado:** en desarrollo, todavía no publicado en PyPI.
-
 ## Por qué
 
 Los identificadores españoles llevan dígitos de control y la mayoría de las
@@ -154,7 +152,8 @@ SPANISH_PII_BACKEND=python pytest      # fuerza el analizador en Python puro
 El CI ejecuta los tests en Linux, macOS y Windows, compila las ruedas con
 cibuildwheel, pasa el código C++ por AddressSanitizer, UndefinedBehaviorSanitizer
 y libFuzzer, y valida las ruedas de punta a punta con datos generados
-(`scripts/e2e.py`). Todos los valores de los tests son sintéticos. Por qué
+(`scripts/e2e.py`). Todos los valores de los tests son sintéticos. La
+memoria del proyecto está en [PDF](docs/memoria/memoria.pdf). Por qué
 existe este paquete y qué se dejó fuera está en
 [docs/decision.md](docs/decision.md).
 
