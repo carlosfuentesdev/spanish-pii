@@ -13,6 +13,7 @@
 #include "scanner.hpp"
 
 #include <algorithm>
+#include <utility>
 
 namespace spii {
 namespace {
@@ -47,7 +48,6 @@ struct Text {
         }
         return true;
     }
-    bool start_ok(std::size_t p) const noexcept { return p == 0 || !is_alnum(at(p - 1)); }
     bool end_ok(std::size_t e) const noexcept { return !is_alnum(at(e)); }
 };
 
@@ -241,7 +241,7 @@ bool m_plate(const Text& t, std::size_t p, std::size_t& end) {
     if (!t.digits(p, 4)) return false;
     std::size_t i = p + 4;
     if (in_set(t.at(i), " -")) ++i;
-    for (int k = 0; k < 3; ++k) {
+    for (std::size_t k = 0; k < 3; ++k) {
         if (!in_set(t.at(i + k), "BCDFGHJKLMNPRSTVWXYZ")) return false;
     }
     end = i + 3;
@@ -280,17 +280,53 @@ bool validate(Kind kind, std::string_view c) {
 
 using Matcher = bool (*)(const Text&, std::size_t, std::size_t&);
 
-void run_detector(const Text& t, Kind kind, Matcher m, std::vector<Span>& out) {
+struct Detector {
+    Kind kind;
+    Matcher match;
+};
+
+// Only these detectors can match at a position, given its first byte.
+struct Candidates {
+    const Detector* first;
+    std::size_t count;
+};
+
+Candidates candidates_for(unsigned char c) noexcept {
+    static const Detector digit[] = {{CCC, m_ccc}, {CARD, m_card},   {NSS, m_nss},
+                                     {DNI, m_dni}, {PHONE, m_phone}, {PLATE, m_plate}};
+    static const Detector plus[] = {{PHONE, m_phone}};
+    static const Detector letter_e[] = {{IBAN, m_iban}, {CIF, m_cif}};
+    static const Detector letter_xyz[] = {{NIE, m_nie}};
+    static const Detector letter[] = {{CIF, m_cif}};
+    if (is_digit(c)) return {digit, 6};
+    if (c == '+') return {plus, 1};
+    if (!is_alpha(c)) return {nullptr, 0};
+    const unsigned char u = to_upper(c);
+    if (u == 'E') return {letter_e, 2};
+    if (u >= 'X') return {letter_xyz, 1};
+    return {letter, 1};
+}
+
+// One pass over the text. Each detector keeps the position where it may
+// resume, so the result is the same as running them one after another.
+void run_detectors(const Text& t, std::uint32_t mask, std::vector<Span>& out) {
     const std::size_t n = t.s.size();
-    std::size_t p = 0;
-    while (p < n) {
-        std::size_t end = 0;
-        if (t.start_ok(p) && m(t, p, end)) {
-            std::string canon = canonical_of(kind, t.s.substr(p, end - p));
-            if (validate(kind, canon)) out.push_back(Span{p, end, kind, std::move(canon)});
-            p = end;
-        } else {
-            ++p;
+    std::size_t resume[KIND_COUNT] = {};
+    bool after_alnum = false;
+    for (std::size_t p = 0; p < n; ++p) {
+        const unsigned char c = t.at(p);
+        const bool can_start = !after_alnum;
+        after_alnum = is_alnum(c);
+        if (!can_start) continue;
+        const Candidates cand = candidates_for(c);
+        for (std::size_t i = 0; i < cand.count; ++i) {
+            const Detector& d = cand.first[i];
+            if (p < resume[d.kind] || (mask & (1u << d.kind)) == 0) continue;
+            std::size_t end = 0;
+            if (!d.match(t, p, end)) continue;
+            resume[d.kind] = end;
+            std::string canon = canonical_of(d.kind, t.s.substr(p, end - p));
+            if (validate(d.kind, canon)) out.push_back(Span{p, end, d.kind, std::move(canon)});
         }
     }
 }
@@ -453,25 +489,12 @@ bool valid_card(std::string_view c) noexcept {
 std::vector<Span> scan(std::string_view text, std::uint32_t mask) {
     const Text t{text};
     std::vector<Span> found;
-    // Cheap pre-filter: every kind needs a digit except EMAIL, which needs '@'.
-    bool any_digit = false;
-    bool any_at = false;
-    for (const char ch : text) {
-        if (is_digit(static_cast<unsigned char>(ch))) any_digit = true;
-        if (ch == '@') any_at = true;
-        if (any_digit && any_at) break;
-    }
-    if (any_digit) {
-        static const struct {
-            Kind kind;
-            Matcher m;
-        } detectors[] = {{IBAN, m_iban}, {CCC, m_ccc}, {CARD, m_card}, {NSS, m_nss}, {NIE, m_nie},
-                         {CIF, m_cif},   {DNI, m_dni}, {PHONE, m_phone}, {PLATE, m_plate}};
-        for (const auto& d : detectors) {
-            if (mask & (1u << d.kind)) run_detector(t, d.kind, d.m, found);
-        }
-    }
-    if (any_at && (mask & (1u << EMAIL))) run_email(t, found);
+    // Every kind needs a digit except EMAIL, which needs '@'.
+    const bool any_digit =
+        std::any_of(text.begin(), text.end(), [](char ch) { return is_digit(static_cast<unsigned char>(ch)); });
+    if (any_digit) run_detectors(t, mask, found);
+    if ((mask & (1u << EMAIL)) && text.find('@') != std::string_view::npos) run_email(t, found);
+    if (found.size() < 2) return found;
 
     std::sort(found.begin(), found.end(), [](const Span& a, const Span& b) {
         if (a.start != b.start) return a.start < b.start;

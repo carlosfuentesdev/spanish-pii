@@ -30,7 +30,7 @@ parquet = ["pyarrow>=14"]
 test = ["pytest>=8", "hypothesis>=6.100", "python-stdnum>=1.20"]
 
 [project.urls]
-Homepage = "https://thenapply.dev/spanish-pii/"
+Homepage = "https://thenapply.dev"
 Source = "https://github.com/carlosfuentesdev/spanish-pii"
 Issues = "https://github.com/carlosfuentesdev/spanish-pii/issues"
 Changelog = "https://github.com/carlosfuentesdev/spanish-pii/blob/main/CHANGELOG.md"
@@ -65,6 +65,7 @@ module = ["pyarrow", "pyarrow.*", "stdnum", "stdnum.*", "psutil"]
 ignore_missing_imports = true
 
 [tool.ruff]
+extend-exclude = ["*.md"]
 line-length = 110
 target-version = "py311"
 

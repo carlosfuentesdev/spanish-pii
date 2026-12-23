@@ -14,7 +14,7 @@ _skbuild/
 .hypothesis/
 *.so
 *.pyd
-corpus/
+/corpus/
 crash-*
 leak-*
 timeout-*

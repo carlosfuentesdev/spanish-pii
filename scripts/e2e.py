@@ -159,7 +159,7 @@ def main() -> int:
     totals: Counter[str] = Counter()
     for name in ("customers", "orders"):
         cmd = [*exe, "pseudonymize", str(work / f"{name}.csv"), "-o", str(work / f"{name}.out.csv")]
-        cmd += ["--report", str(work / f"{name}.report.json"), "--map", str(work / f"{name}.map.json")]
+        cmd += ["--report", str(work / f"{name}.report.json")]
         seconds, peak = peak_memory_mb(cmd, env)
         report = json.loads((work / f"{name}.report.json").read_text(encoding="utf-8"))
         assert report["backend"] == args.expect_backend
@@ -192,6 +192,12 @@ def main() -> int:
     results["orders_joined"] = len(resolved)
 
     # 4. The map restores the originals.
+    # Done in a separate run: the map grows with the number of distinct values,
+    # so its memory is not flat, and it must not change the output.
+    cmd = [*exe, "pseudonymize", str(work / "customers.csv"), "-o", str(work / "customers.mapped.csv")]
+    _, map_peak = peak_memory_mb([*cmd, "--map", str(work / "customers.map.json")], env)
+    results["customers_peak_memory_with_map_mb"] = round(map_peak, 1)
+    assert (work / "customers.mapped.csv").read_bytes() == (work / "customers.out.csv").read_bytes()
     mapping = json.loads((work / "customers.map.json").read_text(encoding="utf-8"))
     restored = [spanish_pii.restore(t, mapping) for t in out_ids]
     assert restored == [ids[c] for c in customer_ids]

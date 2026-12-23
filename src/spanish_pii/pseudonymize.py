@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import re
 from collections import Counter
@@ -14,7 +13,7 @@ from .detect import Kind, kind_from_index, kinds_mask
 __all__ = ["MIN_KEY_BYTES", "TOKEN_PATTERN", "Pseudonymizer", "restore"]
 
 MIN_KEY_BYTES = 16
-_ALPHABET = "abcdefghijklmnop"  # 16 letters: 4 bits each, no digits
+_HEX_TO_LETTERS = str.maketrans("0123456789abcdef", "abcdefghijklmnop")  # tokens without digits
 _CACHE_LIMIT = 100_000
 
 #: Matches every token this package writes, e.g. ``<DNI_kfjamcpbgohdenli>``.
@@ -81,12 +80,8 @@ class Pseudonymizer:
         if self.redact:
             token = f"<{name}>"
         else:
-            digest = hmac.new(self._key, f"{name}\x00{value}".encode(), hashlib.sha256).digest()
-            letters = []
-            for byte in digest:
-                letters.append(_ALPHABET[byte >> 4])
-                letters.append(_ALPHABET[byte & 15])
-            token = f"<{name}_{''.join(letters[: self.token_length])}>"
+            digest = hmac.digest(self._key, f"{name}\x00{value}".encode(), "sha256")
+            token = f"<{name}_{digest.hex()[: self.token_length].translate(_HEX_TO_LETTERS)}>"
             if self.keep_map:
                 self.mapping[token] = value
         if len(self._cache) >= _CACHE_LIMIT:
