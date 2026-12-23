@@ -54,8 +54,9 @@ Opciones comunes: `--kinds DNI,NIE,IBAN` para elegir qué buscar,
 `--columns` para limitar las columnas, `--format csv|parquet|text` (por
 defecto según la extensión), `--delimiter`, `--no-header`, `--encoding`.
 
-Los ficheros se procesan por bloques: la memoria no crece con el tamaño del
-fichero.
+Los ficheros se procesan por bloques, así que la memoria no crece con su
+tamaño. La excepción es `--map`, que guarda en memoria cada valor distinto
+hasta el final.
 
 ## Librería
 
@@ -109,9 +110,19 @@ relación. Los valores se normalizan antes, así que `12345678-z` y
 El analizador está escrito dos veces: en C++ (con pybind11) y en Python puro
 con expresiones regulares. Los dos dan exactamente el mismo resultado, y los
 tests lo comprueban con entradas aleatorias; se usa el de C++ cuando el
-módulo compilado está disponible. Las mediciones se hacen en CI en cada
-compilación; el método y las cifras están en
-[docs/benchmark.md](docs/benchmark.md).
+módulo compilado está disponible. Medido en CI, en máquinas de GitHub y con
+datos sintéticos:
+
+| 9,8 MB de celdas | Linux | Windows | macOS (Intel) |
+|---|---:|---:|---:|
+| Búsqueda, C++ frente a Python puro | 21,7x | 15,7x | 27,0x |
+| Fichero CSV completo, C++ frente a Python puro | 4,1x | 3,4x | 3,7x |
+| Fichero CSV completo, velocidad con C++ | 7,5 MB/s | 7,5 MB/s | 3,4 MB/s |
+
+En ficheros completos la mejora es menor porque la lectura, la escritura y el
+HMAC siguen en Python. El pico de memoria fue de 62 a 67 MB con un CSV de 28 MB
+y 200.000 filas, y de 265 a 281 MB al escribir también el mapa. El método y todos los
+resultados están en [docs/benchmark.md](docs/benchmark.md).
 
 ## Limitaciones
 

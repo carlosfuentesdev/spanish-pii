@@ -64,7 +64,9 @@ Common options: `--kinds DNI,NIE,IBAN` to choose what to look for,
 `--columns` to limit the columns, `--format csv|parquet|text` (detected from
 the extension by default), `--delimiter`, `--no-header`, `--encoding`.
 
-Files are processed in chunks: memory use stays flat whatever the file size.
+Files are processed in chunks, so memory does not grow with the file size.
+The exception is `--map`, which keeps every distinct value in memory until the
+end.
 
 ## Library
 
@@ -118,8 +120,18 @@ tokens. Values are normalised first, so `12345678-z` and `12345678Z`, or
 The scanner is written twice: in C++ (through pybind11) and in pure Python
 with regular expressions. Both give identical results, which the tests check
 on random input; the C++ one is used when the compiled module is available.
-Measurements are taken in CI on every build; see
-[docs/benchmark.md](docs/benchmark.md) for the method and the numbers.
+Measured in CI on GitHub-hosted runners, with synthetic data:
+
+| 9.8 MB of cells | Linux | Windows | macOS (Intel) |
+|---|---:|---:|---:|
+| Scan, C++ against pure Python | 21.7x | 15.7x | 27.0x |
+| Whole CSV file, C++ against pure Python | 4.1x | 3.4x | 3.7x |
+| Whole CSV file, speed with C++ | 7.5 MB/s | 7.5 MB/s | 3.4 MB/s |
+
+The gain on whole files is smaller because reading, writing and the HMAC stay
+in Python. Peak memory was 62 to 67 MB for a 28 MB CSV of 200,000 rows, and
+265 to 281 MB when also writing the map. Method and full results:
+[docs/benchmark.md](docs/benchmark.md).
 
 ## Limitations
 
