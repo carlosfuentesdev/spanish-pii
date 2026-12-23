@@ -27,12 +27,16 @@ jobs:
           grep -q "^version = \"$tag\"$" pyproject.toml
           grep -q "^__version__ = \"$tag\"$" src/spanish_pii/__init__.py
 
+  checks:
+    needs: check-version
+    uses: ./.github/workflows/ci.yml
+
   build:
     needs: check-version
     uses: ./.github/workflows/wheels.yml
 
   publish:
-    needs: build
+    needs: [checks, build]
     runs-on: ubuntu-latest
     environment:
       name: pypi
